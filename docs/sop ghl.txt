@@ -1,0 +1,534 @@
+STANDARD OPERATING PROCEDURE
+Connecting a Complex Website to GoHighLevel (GHL)
+
+Document purpose
+----------------
+This SOP explains the practical ways to connect a complex, custom website to
+GoHighLevel (GHL), how to choose between them, how the current Brody Billings
+website is connected, and how to operate the system safely after launch.
+
+This document treats GHL as the CRM and business-operations system, while the
+custom website remains the presentation and application layer. That separation
+is usually the most flexible approach for a complex site.
+
+1. Recommended architecture
+----------------------------
+
+Use a hybrid architecture:
+
+  Visitor browser
+      -> Custom website hosted on Vercel
+      -> Website server/API routes
+      -> GHL API, GHL workflows, pipelines, calendars, and payments
+
+For editable website content:
+
+  GHL Custom Values
+      -> Website server fetches values
+      -> Website maps values into validated content models
+      -> Visitor sees the updated website
+
+The important rule is that private GHL credentials stay on the server. The
+browser must never receive the GHL API token. The browser submits to the
+website's own API, and the website server communicates with GHL.
+
+Why this model is recommended:
+
+- GHL controls contacts, tags, fields, opportunities, pipelines, calendars,
+  workflows, messages, payments, and internal follow-up.
+- The custom website keeps full control of complex layouts, responsive design,
+  personalization, scoring, search, property listings, and performance.
+- A non-technical client can update approved content through GHL's GUI.
+- The website can validate and safely fall back when someone enters bad data.
+- The website is not forced into the limitations of a funnel builder.
+
+2. All practical connection methods
+------------------------------------
+
+Method A - GHL page or funnel builder
+
+Build the entire page inside GHL Sites/Funnels and use GHL forms, calendars,
+workflows, and payments directly.
+
+Best for:
+- Landing pages
+- Simple lead-generation pages
+- Short campaigns
+- Pages where speed of editing matters more than custom behavior
+
+Advantages:
+- Fastest setup
+- No custom backend required
+- Native forms, calendars, tracking, workflows, and page editor
+- Client can edit most page content visually
+
+Limitations:
+- Difficult to support a complex application-like website
+- Less control over advanced state, scoring, filtering, search, and layouts
+- Harder to share one content model across many pages
+- More difficult to maintain complex integrations and custom performance work
+
+Method B - GHL form or survey embedded in a custom website
+
+Create the form/survey in GHL and embed it using the GHL share URL, iframe, or
+provided embed code.
+
+Best for:
+- Lead capture
+- Qualification surveys
+- Appointment requests
+- Forms that should immediately trigger GHL automations
+
+Advantages:
+- Form fields are managed in GHL
+- Submissions go directly into GHL
+- Workflows, tags, notifications, and follow-up can be managed in GHL
+- Minimal custom API work
+
+Limitations:
+- Styling and responsive behavior can be less consistent with the custom site
+- Complex conditional logic may be harder to match to the custom design
+- Some embedded forms need extra testing for height, mobile layout, and tracking
+
+Current project support:
+Set NEXT_PUBLIC_GHL_SURVEY_URL to a GHL-hosted survey URL. The qualification
+popup and standalone /qualify page can then use the GHL survey instead of the
+native custom form, without changing the website code.
+
+Method C - Custom website -> GHL REST API
+
+The website server sends data to GHL using a Private Integration token and the
+LeadConnector API. Typical operations include contact upsert, custom-field
+updates, tags, opportunities, appointments, conversations, and custom values.
+
+Best for:
+- Complex websites
+- Custom qualification logic
+- Property or product inquiries
+- Server-side scoring
+- Websites that need exact control over the payload and user experience
+
+Advantages:
+- Full control over validation and business logic
+- Full control over the website UI
+- Can create or update contacts without duplicate records
+- Can map custom data into GHL fields, tags, and pipelines
+
+Limitations:
+- Requires backend code and monitoring
+- API permissions, rate limits, errors, and version changes must be managed
+- Credentials must be stored securely
+
+Current project implementation:
+- POST /api/lead receives qualification, property, and contact submissions.
+- The server upserts the contact in GHL using email or phone matching.
+- Tags and MS_* / UTM custom fields are sent to GHL.
+- Qualified audit applications create an Opportunity in the Audit Pipeline.
+- An optional GHL inbound webhook receives the complete lead payload.
+
+Method D - GHL inbound webhook -> custom website
+
+Create a GHL workflow with an Inbound Webhook action or trigger. GHL sends a
+POST request to a secure website endpoint whenever a workflow event happens.
+
+Best for:
+- Sending GHL changes to the website
+- Triggering cache refreshes
+- Publishing content changes
+- Sending status changes, approvals, or customer events to a website
+
+Advantages:
+- GHL workflows can initiate website actions
+- Near real-time event delivery
+- Good for automation and notifications
+
+Limitations:
+- The endpoint must authenticate and validate requests
+- Webhooks can be retried or delivered more than once
+- Payload shape and workflow configuration must be documented
+
+Current project support:
+POST /api/revalidate?secret=... can be called by a trusted GHL workflow to
+refresh the website content cache. The live content path currently reads GHL
+Custom Values with no-store, so normal page refreshes already pick up saved
+edits without requiring this endpoint.
+
+Method E - Website webhook -> GHL workflow
+
+The custom website sends a normalized JSON payload to a GHL inbound webhook
+URL. A GHL workflow then handles tags, notifications, tasks, email, SMS,
+pipeline movement, and other actions.
+
+Best for:
+- Keeping business automation editable by the client
+- Avoiding hard-coded follow-up logic in the website
+- Sending one standard payload for multiple lead types
+
+Advantages:
+- GHL users can change automation without a deployment
+- Easy to branch by lead type, score, tag, or field
+- Useful when the website needs to remain independent of workflow details
+
+Limitations:
+- The webhook URL is a secret and must not be exposed in browser code
+- Workflow failures need an alert or fallback
+- The website should still validate and log delivery results
+
+Current project support:
+GHL_WEBHOOK_URL optionally mirrors every lead payload, including contact data,
+qualification answers, score, tier, fit, property context, page context, UTM,
+visitor ID, and submission time.
+
+Method F - GHL custom fields and custom values
+
+Use GHL Custom Fields for contact-specific data and Custom Values for reusable
+location/site-wide values.
+
+Use Custom Fields for:
+- Lead answers
+- Industry, role, revenue, locations, and timeline
+- Qualification score and tier
+- Property interest
+- UTM values
+- Internal status data tied to a contact
+
+Use Custom Values for:
+- Site name and contact details
+- Headlines, paragraphs, labels, and CTA text
+- Venture, property, testimonial, and profile content
+- Feature visibility and display order
+- Reusable business settings
+
+Advantages:
+- GUI editing in GHL
+- Values can be used in workflows, messages, emails, and pages
+- Non-technical users do not need repository access
+
+Limitations:
+- Custom Values are not a complete CMS for deeply nested content
+- Large JSON values are difficult to edit safely
+- Field naming and value formats must be documented
+
+Current project implementation:
+The website prefers friendly plain Website ... Custom Values for normal edits.
+The original Website * JSON values and local app/data JSON files remain as
+technical fallback/import-export layers.
+
+Method G - GHL workflow automation only
+
+The website sends a contact, tags, fields, or webhook payload. GHL workflows
+then perform all downstream actions.
+
+Typical workflow actions:
+- Add or remove tags
+- Create an opportunity
+- Move an opportunity between stages
+- Assign an owner
+- Send internal email or notification
+- Send email, SMS, or voicemail
+- Create a task
+- Wait and branch using If/Else conditions
+- Send a calendar booking link
+- Start a nurture sequence
+
+Best for:
+- Follow-up and operations
+- Rules that business staff may need to change frequently
+- Notifications and lifecycle management
+
+Keep deterministic calculations such as qualification scoring on the server
+when the result affects pricing, eligibility, or pipeline placement.
+
+Method H - GHL calendar, appointment, and payment embeds
+
+Embed or link to GHL calendars and payment flows from the custom website.
+
+Best for:
+- Booking calls
+- Tier-specific audit appointments
+- Deposits and payment collection
+- Confirmation and reminder automation
+
+Recommended flow:
+1. Website captures and qualifies the lead.
+2. GHL receives the contact and opportunity.
+3. GHL workflow sends the correct calendar or payment link.
+4. GHL owns booking confirmation, reminders, payment status, and no-show
+   follow-up.
+
+Method I - GHL tracking and analytics scripts
+
+Install GHL or third-party tracking scripts in the website layout, or use
+GHL's native tracking settings where applicable.
+
+Possible uses:
+- Page views
+- Form and CTA conversions
+- Campaign attribution
+- UTM capture
+- Retargeting pixels
+- Call tracking
+
+Rules:
+- Load scripts through the site's approved consent/privacy approach.
+- Do not place private API tokens in tracking code.
+- Confirm that scripts do not hurt page speed or mobile behavior.
+
+Method J - Middleware or integration platform
+
+Use Make, Zapier, Pipedream, n8n, or a similar service between the website and
+GHL.
+
+Best for:
+- Low-code integrations
+- Connecting GHL to email, spreadsheets, Slack, accounting, or databases
+- Teams that do not want to maintain integration code
+
+Advantages:
+- Fast to configure
+- Visual workflows
+- Many prebuilt connectors
+
+Limitations:
+- Additional cost and external dependency
+- Possible delays and task limits
+- More difficult debugging across multiple systems
+- Sensitive data passes through another service
+
+Use this method for secondary systems and business automation. Keep the core
+website-to-GHL lead contract simple and documented.
+
+Method K - Scheduled synchronization or polling
+
+The website periodically asks GHL for changes, or a scheduled job copies data
+from GHL into a website database or content store.
+
+Best for:
+- Large content catalogs
+- Reporting dashboards
+- Search indexes
+- Data that does not need to be live on every request
+
+Advantages:
+- Reduces request volume
+- Allows indexing and transformation
+- Can make the website faster for large datasets
+
+Limitations:
+- Data is eventually consistent
+- Requires a scheduler, retry policy, and sync logs
+- Deletes and conflict resolution need explicit rules
+
+Method L - GHL API plus a dedicated database/CMS
+
+Use GHL for CRM and lifecycle data, while a database or headless CMS owns
+complex website content. The website reads the CMS/database, and lead events
+still flow to GHL.
+
+Best for:
+- Large editorial sites
+- Multiple languages
+- Rich media and publishing workflows
+- Multiple websites sharing content
+
+Advantages:
+- Better content editing and version history
+- More suitable for deeply structured content
+- GHL remains focused on CRM and automation
+
+Limitations:
+- Two systems to operate
+- More synchronization and permission design
+- Higher setup and maintenance cost
+
+3. Current Brody Billings implementation
+------------------------------------------
+
+Systems:
+- Frontend: Next.js custom website
+- Hosting: Vercel
+- CRM and automation: GoHighLevel / LeadConnector
+- Website content editor: GHL Settings -> Custom Values
+- Lead endpoint: /api/lead
+- Optional cache endpoint: /api/revalidate
+
+Content flow:
+1. A visitor opens a site page.
+2. The server requests GHL Custom Values using the private API token.
+3. Friendly plain Website ... fields are applied first.
+4. JSON Custom Values are used as fallback for structured content.
+5. Local JSON files in app/data are the final fallback.
+6. The page renders using the resolved and validated content.
+
+Lead flow:
+1. Visitor submits a qualification, property, or contact form.
+2. The website validates that email or phone is present.
+3. Qualification answers are scored server-side.
+4. The website creates or updates the GHL contact.
+5. Tags and custom fields are attached.
+6. A qualified audit lead is added to the Audit Pipeline as an Opportunity.
+7. If configured, the full payload is also sent to a GHL inbound webhook.
+8. GHL workflows handle notifications, booking, payments, and follow-up.
+
+Important environment variables:
+- GHL_API_TOKEN: private server-side GHL token
+- GHL_LOCATION_ID: GHL sub-account/location ID
+- GHL_WEBHOOK_URL: optional GHL inbound webhook URL
+- NEXT_PUBLIC_GHL_SURVEY_URL: optional GHL-hosted survey URL
+- GHL_PIPELINE_ID: Audit Pipeline ID
+- GHL_PIPELINE_STAGE_ID: first target stage ID
+- REVALIDATE_SECRET: secret for the cache refresh endpoint
+
+4. Client operating procedure for content edits
+------------------------------------------------
+
+1. Log in to the correct GHL sub-account.
+2. Open Settings -> Custom Values.
+3. Search for the relevant Website ... field.
+4. Edit the value in the normal GHL GUI.
+5. Save the value.
+6. Open the public website in a new tab or refresh the page.
+7. Confirm the change on desktop and mobile if the change affects layout or
+   length.
+
+Common controls:
+- Website Hero ...: hero copy and primary call to action
+- Website About ...: about section copy
+- Website Focus ...: focus/service cards
+- Website Venture ...: venture names, descriptions, visibility, and order
+- Website Property ...: listing titles, summaries, visibility, and order
+- Website Testimonial ...: quote, name, role, and visibility
+- Website Profile ...: personalized page text and visibility
+- Website Contact Email: displayed contact email and mail links
+
+Value conventions:
+- Visible fields: use yes or no.
+- Order fields: use a number such as 1, 2, or 3.
+- Lists such as tags/details: use comma-separated values.
+- Optional blank values: use none.
+- Text fields: keep normal punctuation and check mobile wrapping.
+
+Do not edit the JSON values unless a technical person is handling the change.
+Do not paste arbitrary scripts, HTML, API tokens, passwords, or payment data
+into a Custom Value.
+
+5. Security and reliability SOP
+--------------------------------
+
+- Store GHL tokens only in local environment secrets and Vercel environment
+  variables. Never commit them or expose them as NEXT_PUBLIC variables.
+- Use least-privilege GHL scopes.
+- Validate and limit all incoming request fields.
+- Treat webhook delivery as untrusted input and verify a shared secret or
+  signature when available.
+- Make lead writes idempotent. Upsert contacts and avoid creating duplicate
+  opportunities on retries.
+- Log request IDs and delivery outcomes, but do not log unnecessary sensitive
+  data.
+- Use timeouts, retries with backoff, and alerts for production API failures.
+- Keep local content as a fallback so a temporary GHL outage does not blank the
+  website.
+- Test changes in a preview environment before changing production logic.
+- Review GHL custom field names before changing them; API mappings depend on
+  stable keys, not just the visible label.
+- Separate development, preview, and production credentials.
+- Add a privacy policy and confirm consent requirements for email, SMS,
+  tracking, and advertising pixels.
+
+6. Troubleshooting
+------------------
+
+Content edit does not appear:
+- Confirm the correct GHL location/sub-account.
+- Confirm the field name begins with Website and is the plain field intended for
+  that content.
+- Confirm the value was saved, not merely typed into an unsaved dialog.
+- Refresh the public page in a new tab or use a hard refresh.
+- Check the Vercel deployment environment has GHL_API_TOKEN and
+  GHL_LOCATION_ID.
+- Check the Vercel function logs for a GHL request error.
+- If a JSON field was edited, validate the JSON syntax and expected shape.
+
+Lead appears on the website but not in GHL:
+- Confirm GHL_API_TOKEN and GHL_LOCATION_ID are present in the active Vercel
+  environment.
+- Confirm the token has contacts.write permission.
+- Check the browser network response for /api/lead.
+- Check Vercel logs for the API error.
+- Confirm the contact has either email or phone.
+- Confirm custom field keys still match the GHL internal keys.
+
+Contact exists but opportunity is missing:
+- Confirm GHL_PIPELINE_ID and GHL_PIPELINE_STAGE_ID are correct.
+- Confirm the lead scored as qualified.
+- Confirm the contact upsert succeeded before the opportunity call.
+- Check the Audit Pipeline is still active and the stage still exists.
+
+Webhook workflow did not run:
+- Confirm GHL_WEBHOOK_URL points to the active inbound webhook.
+- Confirm the workflow is published, not in draft mode.
+- Inspect the webhook execution history in GHL.
+- Confirm the endpoint response is successful and the payload fields match the
+  workflow conditions.
+
+Embedded survey looks wrong:
+- Check the embed URL and whether the survey is published.
+- Test iframe height and mobile width.
+- Check whether the survey theme is compatible with the website.
+- If the embedded version cannot match the design, use the native website form
+  and keep the same server-side /api/lead contract.
+
+7. Recommended decision guide
+-----------------------------
+
+Choose GHL page builder when the website is mostly a landing page and the
+client's top priority is visual editing.
+
+Choose an embedded GHL form when the page is custom but the form logic should
+be maintained in GHL.
+
+Choose custom website -> server -> GHL API when the site has complex UI,
+scoring, search, personalization, property data, or custom business logic.
+
+Choose website webhook -> GHL workflow when the client should control the
+follow-up process in a visual workflow builder.
+
+Choose Custom Values when the client needs to edit approved site text,
+visibility, or ordering through a GUI.
+
+Choose a dedicated CMS/database when content becomes too structured, large, or
+editorial for GHL Custom Values.
+
+For this project, keep the hybrid model: custom website and server-side API for
+the experience and qualification logic; GHL for editing approved content,
+contacts, opportunities, pipeline stages, calendars, payments, and automation.
+
+8. Change and release checklist
+--------------------------------
+
+Before a production change:
+
+- Identify whether the change is content, workflow, API mapping, or frontend
+  behavior.
+- Prefer a GHL Custom Value edit for approved content changes.
+- Use a code change for layout, validation, scoring, security, or new features.
+- Test a representative desktop and mobile page.
+- Submit a controlled test lead only when testing is authorized.
+- Confirm contact, tags, fields, opportunity, and workflow behavior.
+- Review Vercel logs for failed requests.
+- Record the change and any new field names, IDs, or workflow dependencies.
+
+After deployment:
+
+- Open the production site.
+- Refresh the edited page.
+- Test the primary CTA and any affected form.
+- Confirm the relevant GHL record or workflow execution.
+- Document any manual GHL configuration still required.
+
+End state
+---------
+The client should be able to manage normal website content from GHL's GUI,
+while technical changes remain protected in the website code. GHL should own
+the customer lifecycle and business automation; the custom website should own
+the complex user experience and server-side rules.
